@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Toyota Ipsum 3D</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+body{margin:0;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none}
+#ui{position:absolute;top:15px;left:15px;color:#fff;font-size:20px;font-weight:bold;text-shadow:2px 2px 4px #000;z-index:10}
+#go{position:absolute;inset:0;background:rgba(0,0,0,0.8);display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:20}
+button{background:#22c55e;color:#fff;border:none;padding:15px 30px;font-size:18px;font-weight:bold;border-radius:10px;cursor:pointer;margin-top:15px}
+.ctrl{position:absolute;bottom:25px;width:100%;display:flex;justify-content:space-between;padding:0 20px;z-index:10}
+.btn{width:75px;height:75px;background:rgba(255,255,255,0.25);border:2px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;color:#fff;backdrop-filter:blur(4px)}
+.btn:active{background:rgba(255,255,255,0.5)}
+</style>
+</head>
+<body>
+<div id="ui">Счёт: <span id="sc">0</span> | Скорость: <span id="sp">60</span> км/ч</div>
+<div id="go">
+  <h1>АВАРИЯ!</h1>
+  <p style="font-size:22px">Твой счёт: <span id="fsc">0</span></p>
+  <button onclick="location.reload()">Ехать снова</button>
+</div>
+<div class="ctrl">
+  <div style="display:flex;gap:15px">
+    <div class="btn" id="bl">⬅️</div>
+    <div class="btn" id="br">➡️</div>
+  </div>
+  <div class="btn" id="bn" style="background:rgba(239,68,68,0.4)">🔥</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x87ceeb, 20, 110);
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth/window.innerHeight, 0.1, 150);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+dirLight.position.set(10, 20, -10);
+scene.add(dirLight);
+
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({color:0x2e7d32}));
+grass.rotation.x = -Math.PI/2; grass.position.y = -0.05;
+scene.add(grass);
+
+const road = new THREE.Mesh(new THREE.PlaneGeometry(10, 300), new THREE.MeshLambertMaterial({color:0x333333}));
+road.rotation.x = -Math.PI/2;
+scene.add(road);
+
+const lines = new Array();
+for(let i=0; i<20; i++){
+  const l1 = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 3), new THREE.MeshBasicMaterial({color:0xffffff}));
+  l1.rotation.x = -Math.PI/2; l1.position.set(-1.65, 0.01, -i*10);
+  const l2 = l1.clone(); l2.position.x = 1.65;
+  scene.add(l1, l2); lines.push(l1, l2);
+}
+
+// Общие материалы для колёс и оптики
+const tireGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.24, 16);
+const tireMat = new THREE.MeshLambertMaterial({color:0x171717});
+const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.26, 12);
+const chromeMat = new THREE.MeshPhongMaterial({color:0xeeeeee, shininess:100});
+const tintMat = new THREE.MeshPhongMaterial({color:0x0a0d12, shininess:90});
+const redLight = new THREE.MeshBasicMaterial({color:0xdc2626});
+const amberLight = new THREE.MeshBasicMaterial({color:0xf97316});
+const plateMat = new THREE.MeshBasicMaterial({color:0xf8fafc});
+
+function addWheels(group, wx, wz, radiusScale){
+  const sy = radiusScale || 1;
+  const f = (x, z) => {
+    const t = new THREE.Mesh(tireGeo, tireMat); t.rotation.z = Math.PI/2; t.scale.set(sy, 1, sy); t.position.set(x, 0.36*sy, z);
+    const r = new THREE.Mesh(rimGeo, chromeMat); r.rotation.z = Math.PI/2; r.scale.set(sy, 1, sy); r.position.set(x, 0.36*sy, z);
+    group.add(t, r);
+  };
+  f(-wx, wz); f(wx, wz); f(-wx, -wz); f(wx, -wz);
+}
+
+// Детализированный Toyota Ipsum
+const ipsum = new THREE.Group();
+const upperMat = new THREE.MeshPhongMaterial({color:0xd8d5c8, shininess:60});
+const lowerMat = new THREE.MeshPhongMaterial({color:0xb5b09c, shininess:40});
+
+const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.42, 4.35), lowerMat);
+lowerBody.position.y = 0.48;
+const midBody = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.45, 4.25), upperMat);
+midBody.position.y = 0.90;
+const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.58, 3.25), upperMat);
+cabin.position.set(0, 1.40, -0.35);
+
+const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.50), tintMat);
+rearGlass.position.set(0, 1.41, -1.98); rearGlass.rotation.y = Math.PI; rearGlass.rotation.x = -0.12;
+const sideGlassL = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.48), tintMat);
+sideGlassL.position.set(-0.84, 1.41, -0.35); sideGlassL.rotation.y = -Math.PI/2;
+const sideGlassR = sideGlassL.clone();
+sideGlassR.position.x = 0.84; sideGlassR.rotation.y = Math.PI/2;
+
+const railGeo = new THREE.BoxGeometry(0.06, 0.08, 2.7);
+const railL = new THREE.Mesh(railGeo, upperMat); railL.position.set(-0.62, 1.72, -0.35);
+const railR = railL.clone(); railR.position.x = 0.62;
+
+function addIpsumLight(side){
+  const r = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 0.05), redLight);
+  r.position.set(side * 0.52, 0.92, -2.14);
+  const a = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.22, 0.05), amberLight);
+  a.position.set(side * 0.79, 0.92, -2.14);
+  const ref = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.05), redLight);
+  ref.position.set(side * 0.68, 0.52, -2.19);
+  ipsum.add(r, a, ref);
+}
+addIpsumLight(-1); addIpsumLight(1);
+
+// Фирменный значок Toyota (внешний овал + два пересекающихся внутренних овала)
+const logoGroup = new THREE.Group();
+const outerOval = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.015, 8, 24), chromeMat);
+outerOval.scale.set(1.4, 0.95, 1);
+const innerHoriz = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.013, 8, 20), chromeMat);
+innerHoriz.scale.set(1.45, 0.55, 1);
+innerHoriz.position.y = 0.025;
+const innerVert = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.013, 8, 20), chromeMat);
+innerVert.scale.set(0.55, 1.25, 1);
+logoGroup.add(outerOval, innerHoriz, innerVert);
+logoGroup.position.set(0, 1.13, -2.14);
+
+const plate = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.24, 0.04), plateMat);
+plate.position.set(0, 0.88, -2.14);
+const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.03), tintMat);
+wiper.position.set(0.15, 1.21, -2.01); wiper.rotation.z = 0.15;
+
+const mirL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.22), upperMat); mirL.position.set(-0.98, 1.12, 0.85);
+const mirR = mirL.clone(); mirR.position.x = 0.98;
+const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.25, 8), chromeMat);
+exhaust.rotation.x = Math.PI/2; exhaust.position.set(0.65, 0.26, -2.20);
+
+ipsum.add(lowerBody, midBody, cabin, rearGlass, sideGlassL, sideGlassR, railL, railR, logoGroup, plate, wiper, mirL, mirR, exhaust);
+addWheels(ipsum, 0.92, 1.35, 1);
+scene.add(ipsum);
+
+camera.position.set(0, 3.8, -6.8);
+camera.lookAt(0, 1.1, 5);
+
+// Детализированные машины трафика (седаны и внедорожники)
+const enemies = new Array();
+const lanes = new Array(-3.3, 0, 3.3);
+const colors = new Array(0x991b1b, 0x1e3a8a, 0xd97706, 0xf3f4f6, 0x1f2937, 0x065f46);
+
+function spawnEnemy(){
+  const eg = new THREE.Group();
+  const isSuv = Math.random() > 0.5;
+  const col = colors[Math.floor(Math.random()*colors.length)];
+  const bodyMat = new THREE.MeshPhongMaterial({color:col, shininess:55});
+  const bumperMat = new THREE.MeshPhongMaterial({color:0x1f2937, shininess:20});
+
+  const w = isSuv ? 1.90 : 1.76;
+  const len = isSuv ? 4.30 : 4.20;
+  const h = isSuv ? 0.68 : 0.55;
+
+  // Бампер и основной корпус
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(w+0.04, 0.26, len+0.08), bumperMat);
+  bumper.position.y = isSuv ? 0.42 : 0.34;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, len), bodyMat);
+  base.position.y = isSuv ? 0.78 : 0.64;
+
+  // Кабина (у внедорожника длинный салон, у седана — с багажником)
+  const cabLen = isSuv ? 2.85 : 2.15;
+  const cabH = isSuv ? 0.56 : 0.46;
+  const cabZ = isSuv ? -0.35 : -0.15;
+  const cabY = isSuv ? 1.32 : 1.10;
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(w-0.18, cabH, cabLen), bodyMat);
+  cab.position.set(0, cabY, cabZ);
+
+  // Заднее и боковые стёкла
+  const rGlass = new THREE.Mesh(new THREE.PlaneGeometry(w-0.30, cabH-0.08), tintMat);
+  rGlass.position.set(0, cabY, cabZ - cabLen/2 - 0.01);
+  rGlass.rotation.y = Math.PI;
+  const sGlassL = new THREE.Mesh(new THREE.PlaneGeometry(cabLen-0.25, cabH-0.10), tintMat);
+  sGlassL.position.set(-(w-0.18)/2 - 0.01, cabY, cabZ);
+  sGlassL.rotation.y = -Math.PI/2;
+  const sGlassR = sGlassL.clone();
+  sGlassR.position.x = (w-0.18)/2 + 0.01;
+  sGlassR.rotation.y = Math.PI/2;
+
+  // Задние фары и номер
+  const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.04), redLight);
+  tlL.position.set(-w/2 + 0.28, base.position.y + 0.08, -len/2 - 0.01);
+  const tlR = tlL.clone();
+  tlR.position.x = w/2 - 0.28;
+  const ePlate = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.20, 0.04), plateMat);
+  ePlate.position.set(0, base.position.y + 0.04, -len/2 - 0.01);
+
+  // Зеркала
+  const emL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.20), bodyMat);
+  emL.position.set(-w/2 - 0.08, base.position.y + 0.25, 0.75);
+  const emR = emL.clone(); emR.position.x = w/2 + 0.08;
+
+  eg.add(bumper, base, cab, rGlass, sGlassL, sGlassR, tlL, tlR, ePlate, emL, emR);
+  addWheels(eg, w/2 + 0.02, 1.32, isSuv ? 1.15 : 0.95);
+
+  eg.position.set(lanes[Math.floor(Math.random()*3)], 0, 110);
+  scene.add(eg); enemies.push(eg);
+}
+
+let lane = 1, score = 0, speed = 0.6, nitro = false, over = false, spawnT = 0;
+
+const goLeft = () => { if(!over && lane < 2) lane++; };
+const goRight = () => { if(!over && lane > 0) lane--; };
+document.getElementById('bl').ontouchstart = (e) => { e.preventDefault(); goLeft(); };
+document.getElementById('br').ontouchstart = (e) => { e.preventDefault(); goRight(); };
+document.getElementById('bn').ontouchstart = (e) => { e.preventDefault(); nitro = true; };
+document.getElementById('bn').ontouchend = () => { nitro = false; };
+window.onkeydown = (e) => {
+  if(e.key==='ArrowLeft'||e.key==='a') goLeft();
+  if(e.key==='ArrowRight'||e.key==='d') goRight();
+  if(e.key===' ') nitro = true;
+};
+window.onkeyup = (e) => { if(e.key===' ') nitro = false; };
+
+function animate(){
+  if(over) return;
+  requestAnimationFrame(animate);
+
+  const curSpeed = nitro ? speed * 1.8 : speed;
+  speed += 0.00015;
+  score += curSpeed * 0.5;
+  document.getElementById('sc').innerText = Math.floor(score);
+  document.getElementById('sp').innerText = Math.floor(curSpeed * 110);
+
+  const targetX = lanes[lane];
+  ipsum.position.x += (targetX - ipsum.position.x) * 0.15;
+  ipsum.rotation.z = (ipsum.position.x - targetX) * 0.15;
+
+  lines.forEach(l => {
+    l.position.z -= curSpeed;
+    if(l.position.z < -15) l.position.z += 200;
+  });
+
+  spawnT -= curSpeed;
+  if(spawnT <= 0){ spawnEnemy(); spawnT = 22 + Math.random()*15; }
+
+  for(let i = enemies.length-1; i>=0; i--){
+    const e = enemies[i];
+    e.position.z -= (curSpeed - 0.25);
+    if(Math.abs(e.position.z - ipsum.position.z) < 3.6 && Math.abs(e.position.x - ipsum.position.x) < 1.55){
+      over = true;
+      document.getElementById('fsc').innerText = Math.floor(score);
+      document.getElementById('go').style.display = 'flex';
+    }
+    if(e.position.z < -20){ scene.remove(e); enemies.splice(i, 1); }
+  }
+  renderer.render(scene, camera);
+}
+animate();
+
+window.onresize = () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+};
+</script>
+</body>
+</html>
